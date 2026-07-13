@@ -1,33 +1,41 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import DashboardLayout from '../../components/layout/DashboardLayout'
 import Table from '../../components/common/Table'
 import Button from '../../components/common/Button'
-
-const DUMMY = [
-  { id: 'INV001', patient: 'Rohan Mehta',  date: '2024-07-01', totalAmount: '₹1,850', paidAmount: '₹1,850', paymentMethod: 'Cash',   status: 'Paid'    },
-  { id: 'INV002', patient: 'Priya Singh',  date: '2024-07-01', totalAmount: '₹2,400', paidAmount: '₹0',     paymentMethod: '—',      status: 'Pending' },
-  { id: 'INV003', patient: 'Sunita Patel', date: '2024-06-30', totalAmount: '₹18,500',paidAmount: '₹18,500',paymentMethod: 'Card',   status: 'Paid'    },
-  { id: 'INV004', patient: 'Vikram Rao',   date: '2024-06-28', totalAmount: '₹3,200', paidAmount: '₹2,000', paymentMethod: 'UPI',    status: 'Pending' },
-]
+import billingService from '../../services/billingService'
 
 const columns = [
-  { key: 'id',            label: 'Invoice ID'   },
-  { key: 'patient',       label: 'Patient'      },
-  { key: 'date',          label: 'Date'         },
-  { key: 'totalAmount',   label: 'Total'        },
-  { key: 'paidAmount',    label: 'Paid'         },
-  { key: 'paymentMethod', label: 'Payment'      },
-  { key: 'status', label: 'Status', render: v => <span className={`badge badge--${v.toLowerCase()}`}>{v}</span> },
-  { key: 'actions', label: 'Actions', render: (_, row) => (
-    <a href={`/billing/${row.id}`} className="action-link action-link--view">View</a>
-  )},
+  { key: 'id',            label: 'Invoice ID', width: 90 },
+  { key: 'patient',       label: 'Patient', render: (_, row) => row.patient?.name || '—' },
+  { key: 'date',          label: 'Date', render: (v) => v ? new Date(v).toLocaleDateString() : '—' },
+  { key: 'totalAmount',   label: 'Total', render: (v) => `Rs. ${v}` },
+  { key: 'paidAmount',    label: 'Paid',  render: (v) => `Rs. ${v}` },
+  { key: 'paymentMethod', label: 'Payment', render: (v) => v || '—' },
+  { key: 'status', label: 'Status', render: (v) => <span className={`badge badge--${v?.toLowerCase()}`}>{v}</span> },
+  {
+    key: 'actions', label: 'Actions', render: (_, row) => (
+      <span onClick={(e) => e.stopPropagation()}><Link to={`/billing/${row.id}`} className="action-link action-link--view">View</Link></span>
+    ),
+  },
 ]
 
 function BillingList() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
-  const filtered = DUMMY.filter(b => b.patient.toLowerCase().includes(search.toLowerCase()))
+  const [bills, setBills]   = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError]     = useState('')
+
+  useEffect(() => {
+    billingService.getAll()
+      .then((res) => setBills(res.data.data))
+      .catch(() => setError('Could not load invoices. Is the backend running?'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const filtered = bills.filter((b) => b.patient?.name?.toLowerCase().includes(search.toLowerCase()))
+
   return (
     <DashboardLayout>
       <div className="page-header">
@@ -36,10 +44,11 @@ function BillingList() {
       </div>
       <div className="section-card">
         <div className="section-card-header">
-          <input className="form-input search-input" placeholder="Search patient…" value={search} onChange={e => setSearch(e.target.value)} />
-          <span className="record-count">{filtered.length} invoices</span>
+          <input className="form-input search-input" placeholder="Search patient…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <span className="record-count">{loading ? 'Loading…' : `${filtered.length} invoices`}</span>
         </div>
-        <Table columns={columns} data={filtered} onRowClick={row => navigate(`/billing/${row.id}`)} />
+        {error && <p className="form-error">{error}</p>}
+        <Table columns={columns} data={filtered} onRowClick={(row) => navigate(`/billing/${row.id}`)} />
       </div>
     </DashboardLayout>
   )

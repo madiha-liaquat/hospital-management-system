@@ -1,34 +1,43 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import DashboardLayout from '../../components/layout/DashboardLayout'
 import Table from '../../components/common/Table'
 import Button from '../../components/common/Button'
-
-const DUMMY = [
-  { id: 'OPD001', patient: 'Rohan Mehta',  doctor: 'Dr. Sharma', date: '2024-07-01', diagnosis: 'Hypertension follow-up', followUpDate: '2024-08-01' },
-  { id: 'OPD002', patient: 'Priya Singh',  doctor: 'Dr. Kapoor', date: '2024-07-01', diagnosis: 'Migraine',               followUpDate: '2024-07-15' },
-  { id: 'OPD003', patient: 'Amit Verma',   doctor: 'Dr. Sharma', date: '2024-06-28', diagnosis: 'Fever and cough',        followUpDate: '-'          },
-]
+import opdService from '../../services/opdService'
 
 const columns = [
-  { key: 'id',           label: 'OPD ID'   },
-  { key: 'patient',      label: 'Patient'  },
-  { key: 'doctor',       label: 'Doctor'   },
-  { key: 'date',         label: 'Date'     },
-  { key: 'diagnosis',    label: 'Diagnosis'},
-  { key: 'followUpDate', label: 'Follow-up'},
-  { key: 'actions', label: 'Actions', render: (_, row) => (
-    <div className="table-actions">
-      <a href={`/opd/${row.id}/edit`}         className="action-link action-link--edit">Edit</a>
-      <a href={`/opd/${row.id}/prescription`} className="action-link action-link--view">Rx</a>
-    </div>
-  )},
+  { key: 'id',           label: 'OPD ID', width: 70 },
+  { key: 'patient',      label: 'Patient',  render: (_, row) => row.patient?.name || '—' },
+  { key: 'doctor',       label: 'Doctor',   render: (_, row) => row.doctor?.name  || '—' },
+  { key: 'date',         label: 'Date', render: (v) => v ? new Date(v).toLocaleDateString() : '—' },
+  { key: 'diagnosis',    label: 'Diagnosis' },
+  { key: 'followUpDate', label: 'Follow-up', render: (v) => v ? new Date(v).toLocaleDateString() : '—' },
+  {
+    key: 'actions', label: 'Actions', render: (_, row) => (
+      <div className="table-actions" onClick={(e) => e.stopPropagation()}>
+        <Link to={`/opd/${row.id}/edit`}         className="action-link action-link--edit">Edit</Link>
+        <Link to={`/opd/${row.id}/prescription`} className="action-link action-link--view">Rx</Link>
+      </div>
+    ),
+  },
 ]
 
 function OPDList() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
-  const filtered = DUMMY.filter(o => o.patient.toLowerCase().includes(search.toLowerCase()))
+  const [visits, setVisits] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError]     = useState('')
+
+  useEffect(() => {
+    opdService.getAll()
+      .then((res) => setVisits(res.data.data))
+      .catch(() => setError('Could not load OPD visits. Is the backend running?'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const filtered = visits.filter((o) => o.patient?.name?.toLowerCase().includes(search.toLowerCase()))
+
   return (
     <DashboardLayout>
       <div className="page-header">
@@ -37,10 +46,11 @@ function OPDList() {
       </div>
       <div className="section-card">
         <div className="section-card-header">
-          <input className="form-input search-input" placeholder="Search patient..." value={search} onChange={e => setSearch(e.target.value)} />
-          <span className="record-count">{filtered.length} records</span>
+          <input className="form-input search-input" placeholder="Search patient…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <span className="record-count">{loading ? 'Loading…' : `${filtered.length} records`}</span>
         </div>
-        <Table columns={columns} data={filtered} />
+        {error && <p className="form-error">{error}</p>}
+        <Table columns={columns} data={filtered} onRowClick={(row) => navigate(`/opd/${row.id}/prescription`)} />
       </div>
     </DashboardLayout>
   )

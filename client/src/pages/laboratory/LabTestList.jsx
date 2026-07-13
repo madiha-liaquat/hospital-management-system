@@ -1,35 +1,48 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import DashboardLayout from '../../components/layout/DashboardLayout'
 import Table from '../../components/common/Table'
 import Button from '../../components/common/Button'
-
-const DUMMY = [
-  { id: 'LAB001', patient: 'Rohan Mehta',  doctor: 'Dr. Sharma', testName: 'CBC',           sampleType: 'Blood', status: 'Completed', date: '2024-07-01' },
-  { id: 'LAB002', patient: 'Priya Singh',  doctor: 'Dr. Kapoor', testName: 'Blood Glucose', sampleType: 'Blood', status: 'Pending',   date: '2024-07-01' },
-  { id: 'LAB003', patient: 'Amit Verma',   doctor: 'Dr. Gupta',  testName: 'Urine R/E',     sampleType: 'Urine', status: 'Pending',   date: '2024-07-02' },
-  { id: 'LAB004', patient: 'Sunita Patel', doctor: 'Dr. Sharma', testName: 'HbA1c',         sampleType: 'Blood', status: 'Completed', date: '2024-06-28' },
-]
+import labService from '../../services/labService'
 
 const columns = [
-  { key: 'id',         label: 'Lab ID'  },
-  { key: 'patient',    label: 'Patient' },
-  { key: 'doctor',     label: 'Doctor'  },
+  { key: 'id',         label: 'Lab ID', width: 70 },
+  { key: 'patient',    label: 'Patient', render: (_, row) => row.patient?.name || '—' },
+  { key: 'doctor',     label: 'Doctor',  render: (_, row) => row.doctor?.name  || '—' },
   { key: 'testName',   label: 'Test'    },
   { key: 'sampleType', label: 'Sample'  },
-  { key: 'date',       label: 'Date'    },
-  { key: 'status', label: 'Status', render: v => <span className={`badge badge--${v.toLowerCase()}`}>{v}</span> },
-  { key: 'actions', label: 'Actions', render: (_, row) => (
-    <a href={`/lab/${row.id}/result`} className={`action-link action-link--${row.status === 'Pending' ? 'edit' : 'view'}`}>
-      {row.status === 'Pending' ? 'Enter Result' : 'View Result'}
-    </a>
-  )},
+  { key: 'date',       label: 'Date', render: (v) => v ? new Date(v).toLocaleDateString() : '—' },
+  { key: 'status', label: 'Status', render: (v) => <span className={`badge badge--${v?.toLowerCase()}`}>{v}</span> },
+  {
+    key: 'actions', label: 'Actions', render: (_, row) => (
+      <span onClick={(e) => e.stopPropagation()}>
+        <Link to={`/lab/${row.id}/result`} className={`action-link action-link--${row.status === 'Pending' ? 'edit' : 'view'}`}>
+          {row.status === 'Pending' ? 'Enter Result' : 'View Result'}
+        </Link>
+      </span>
+    ),
+  },
 ]
 
 function LabTestList() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
-  const filtered = DUMMY.filter(l => l.patient.toLowerCase().includes(search.toLowerCase()) || l.testName.toLowerCase().includes(search.toLowerCase()))
+  const [tests, setTests]   = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError]     = useState('')
+
+  useEffect(() => {
+    labService.getAll()
+      .then((res) => setTests(res.data.data))
+      .catch(() => setError('Could not load lab tests. Is the backend running?'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const filtered = tests.filter((l) =>
+    l.patient?.name?.toLowerCase().includes(search.toLowerCase()) ||
+    l.testName?.toLowerCase().includes(search.toLowerCase())
+  )
+
   return (
     <DashboardLayout>
       <div className="page-header">
@@ -38,9 +51,10 @@ function LabTestList() {
       </div>
       <div className="section-card">
         <div className="section-card-header">
-          <input className="form-input search-input" placeholder="Search patient or test…" value={search} onChange={e => setSearch(e.target.value)} />
-          <span className="record-count">{filtered.length} records</span>
+          <input className="form-input search-input" placeholder="Search patient or test…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <span className="record-count">{loading ? 'Loading…' : `${filtered.length} records`}</span>
         </div>
+        {error && <p className="form-error">{error}</p>}
         <Table columns={columns} data={filtered} />
       </div>
     </DashboardLayout>

@@ -9,6 +9,7 @@ module.exports = (sequelize, DataTypes) => {
     dischargeDate: { type: DataTypes.DATEONLY,  allowNull: true  },
     diagnosis:     { type: DataTypes.TEXT,      allowNull: true  },
     treatmentPlan: { type: DataTypes.TEXT,      allowNull: true  },
+    dischargeNotes:{ type: DataTypes.TEXT,      allowNull: true  },
   }, { tableName: 'ipd_admissions', timestamps: true })
   return IPD
 }

@@ -5,6 +5,6 @@ const ipdService = {
   create:   (data)      => api.post('/ipd', data),
   update:   (id, data)  => api.put(`/ipd/${id}`, data),
   remove:   (id)        => api.delete(`/ipd/${id}`),
-  getWards: ()          => api.get('/wards'),
+  getWards: ()          => api.get('/ipd/wards'),
 }
 export default ipdService
